@@ -1,0 +1,24 @@
+services:
+  sshpiper:
+    image: farmer1992/sshpiperd:latest
+    container_name: sshpiper
+    restart: unless-stopped
+    ports:
+      - 0.0.0.0:2222:2222
+    volumes:
+      - ./sshpiper.yaml:/etc/sshpiper/sshpiper.yaml:ro
+      - ./keys:/etc/sshpiper/keys:ro
+      - sshpiper_state:/var/lib/sshpiper
+    command: >-
+      -i /var/lib/sshpiper/host_key
+      --server-key-generate-mode notexist
+      --address 0.0.0.0:2222
+      yaml --config /etc/sshpiper/sshpiper.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "ss -ltn | grep -q ':2222'"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sshpiper_state:

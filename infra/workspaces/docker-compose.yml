@@ -1,0 +1,15 @@
+services:
+  workspace:
+    image: ${WORKSPACE_IMAGE:-workspace:latest}
+    container_name: ${WORKSPACE_CONTAINER:?set WORKSPACE_CONTAINER}
+    hostname: ${WORKSPACE_CONTAINER:?set WORKSPACE_CONTAINER}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      AUTHORIZED_KEYS_FILE: /run/secrets/authorized_keys
+    volumes:
+      - ${WORKSPACE_HOME_VOLUME:?set WORKSPACE_HOME_VOLUME}:/home/dev
+      - ${WORKSPACE_AUTHORIZED_KEYS:?set WORKSPACE_AUTHORIZED_KEYS}:/run/secrets/authorized_keys:ro
+    ports:
+      - 127.0.0.1:${WORKSPACE_SSH_PORT:-2222}:22

@@ -1,0 +1,46 @@
+{
+  "name": "Workspace Dev Container",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "remoteUser": "vscode",
+  "overrideCommand": false,
+  "updateRemoteUserUID": false,
+  "runArgs": [
+    "--init",
+    "--security-opt=no-new-privileges:true"
+  ],
+  "forwardPorts": [
+    3000,
+    5173,
+    8000,
+    8080,
+    5432,
+    6379
+  ],
+  "portsAttributes": {
+    "3000": {
+      "label": "web"
+    },
+    "5432": {
+      "label": "postgres"
+    },
+    "6379": {
+      "label": "redis"
+    }
+  },
+  "remoteEnv": {
+    "DOCKER_CONTEXT": "host-rootless"
+  },
+  "postCreateCommand": "docker context show",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode-remote.remote-containers",
+        "ms-azuretools.vscode-docker"
+      ],
+      "settings": {
+        "remote.autoForwardPorts": true,
+        "remote.restoreForwardedPorts": true
+      }
+    }
+  }
+}

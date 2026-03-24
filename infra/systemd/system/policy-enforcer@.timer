@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic Docker policy enforcement for runtime user %i
+
+[Timer]
+OnBootSec=2m
+OnUnitActiveSec=5m
+AccuracySec=30s
+Unit=policy-enforcer@%i.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

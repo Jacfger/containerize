@@ -1,0 +1,16 @@
+[Unit]
+Description=Collect Docker events for runtime user %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+Restart=always
+RestartSec=5
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/bash -lc 'export XDG_RUNTIME_DIR=/run/user/$(id -u); export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock; /opt/platform/scripts/collect-docker-events.sh --output %h/.local/share/dev-runtime/docker-events.log'
+
+[Install]
+WantedBy=multi-user.target

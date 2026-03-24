@@ -1,0 +1,11 @@
+version: "1.0"
+pipes:
+  - from:
+      - username: "^(.*)$"
+        username_regex_match: true
+        authorized_keys: /etc/sshpiper/keys/$DOWNSTREAM_USER.authorized_keys
+    to:
+      host: "ws_$1:22"
+      username: "dev"
+      ignore_hostkey: true
+      private_key: /etc/sshpiper/keys/ws_router

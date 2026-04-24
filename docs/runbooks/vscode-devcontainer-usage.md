@@ -39,6 +39,6 @@ Use VS Code Remote SSH and Dev Containers with the workspace's Docker context so
 
 ## Troubleshooting
 
-- If context fails, verify runtime key permissions (`0600`) and forced-command installation.
+- If context fails, verify `/home/dev/.ssh/id_runtime_docker` exists, is `0600`, and that provisioning completed the forced-command installation for the runtime account.
 - If container builds fail, run `docker context show` and ensure it is not `default`.
 - If port forwarding fails, remove hardcoded publish mappings and rely on VS Code forwarding.

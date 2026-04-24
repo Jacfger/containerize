@@ -32,6 +32,9 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ensure_runtime_key_script="$script_dir/ensure-runtime-docker-key.sh"
+
 action="$1"
 workspace_user="$2"
 shift 2
@@ -78,6 +81,10 @@ container_exists() {
   docker container inspect "$container_name" >/dev/null 2>&1
 }
 
+container_running() {
+  [[ "$(docker inspect --format '{{.State.Running}}' "$container_name" 2>/dev/null)" == "true" ]]
+}
+
 case "$action" in
   up)
     if [[ -z "$authorized_keys" || ! -f "$authorized_keys" ]]; then
@@ -85,9 +92,19 @@ case "$action" in
       exit 1
     fi
 
+    "$ensure_runtime_key_script" "$workspace_user" --preflight
+
     docker volume create "$home_volume" >/dev/null
 
+    existing_container="false"
+    existing_container_running="false"
+
     if container_exists; then
+      existing_container="true"
+      if container_running; then
+        existing_container_running="true"
+        "$ensure_runtime_key_script" "$workspace_user" --container-name "$container_name"
+      fi
       docker rm -f "$container_name" >/dev/null
     fi
 
@@ -102,8 +119,15 @@ case "$action" in
       -p "127.0.0.1:${ssh_port}:22" \
       "$image" >/dev/null
 
+    if [[ "$existing_container_running" == "false" ]] && ! "$ensure_runtime_key_script" "$workspace_user" --container-name "$container_name"; then
+      docker rm -f "$container_name" >/dev/null 2>&1 || true
+      echo "error: failed to ensure runtime Docker SSH key; removed $container_name" >&2
+      exit 1
+    fi
+
     echo "info: workspace $container_name is running"
     echo "info: home volume $home_volume preserved across restarts"
+    echo "info: runtime Docker SSH key ensured for devd_${workspace_user}"
     ;;
 
   start)

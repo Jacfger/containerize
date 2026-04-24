@@ -19,19 +19,19 @@ Given workspace user `alice`:
    - `bash scripts/platform/create-runtime-user.sh alice`
 2. Install per-user rootless daemon:
    - `bash scripts/platform/setup-rootless-docker.sh alice`
-3. Install restricted API key for runtime account:
-   - `bash scripts/platform/install-restricted-docker-key.sh alice /path/to/alice-runtime-key.pub`
-4. Provision workspace container:
-   - `bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201 --authorized-keys /path/to/alice-workspace-authorized_keys`
-5. Bootstrap workspace Docker context:
+3. Provision workspace container:
+   - `bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201`
+   - `bash scripts/platform/manage-workspace-authorized-keys.sh append alice --public-key-file /path/to/alice-workspace.pub`
+   - This also generates the persistent runtime Docker SSH key inside `/home/dev/.ssh/id_runtime_docker`, installs the derived public key for `devd_alice`, and adds the developer login key to the workspace's `authorized_keys` file.
+4. Bootstrap workspace Docker context:
    - `bash scripts/platform/bootstrap-workspace-context.sh --workspace-user dev --runtime-user alice --host docker-host.internal`
-6. Confirm sshpiper routing entry for user exists in `infra/sshpiper/sshpiper.yaml`.
+5. Confirm sshpiper routing entry for user exists in `infra/sshpiper/sshpiper.yaml`.
 
 ## Validation Checklist (Per User)
 
 - `sudo -iu devd_alice docker info` shows rootless mode enabled.
 - `ssh devd_alice@host id` does not produce an interactive shell.
-- `docker --host ssh://devd_alice@host ps` works.
+- `ssh alice@gateway 'docker run --rm hello-world >/dev/null'` works.
 - `ssh alice@gateway` lands in `ws_alice` workspace.
 - File created in `/home/dev` survives workspace restart.
 
@@ -39,7 +39,7 @@ Given workspace user `alice`:
 
 1. Re-run `create-runtime-user.sh` (idempotent).
 2. Re-run `setup-rootless-docker.sh` after package upgrades.
-3. Re-run `provision-workspace.sh up ...` to rotate keys or update image.
+3. Re-run `provision-workspace.sh up ...` to reconcile runtime access or update image.
 4. Re-run context bootstrap script if host or key changed.
 
 ## Offboarding

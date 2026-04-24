@@ -44,7 +44,8 @@ home_root="${RUNTIME_HOME_ROOT:-/srv/dev-runtime}"
 runtime_home="${home_root}/${runtime_user}"
 runtime_shell="${RUNTIME_SHELL:-/bin/bash}"
 
-install -d -m 0750 "$home_root"
+# Runtime users must be able to traverse the shared parent to reach their own homes.
+install -d -m 0711 "$home_root"
 
 if id "$runtime_user" >/dev/null 2>&1; then
   existing_home="$(getent passwd "$runtime_user" | cut -d: -f6)"

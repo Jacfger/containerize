@@ -62,9 +62,11 @@ fi
 forced_opts='command="/usr/bin/docker system dial-stdio",no-agent-forwarding,no-port-forwarding,no-pty,no-user-rc,no-X11-forwarding'
 line="$forced_opts $key_content"
 
-if awk '{print $2}' "$auth_file" | grep -qx "$key_body"; then
-  echo "info: key already installed for $runtime_user"
-else
-  printf '%s\n' "$line" >> "$auth_file"
-  echo "info: installed restricted docker API key for $runtime_user"
-fi
+filtered_auth_file="$(mktemp)"
+trap 'rm -f "$filtered_auth_file"' EXIT
+
+awk -v key_body="$key_body" '{matched = 0; for (i = 1; i <= NF; i++) if ($i ~ /^(ssh-(rsa|ed25519)|ecdsa-sha2-nistp(256|384|521))$/ && (i + 1) <= NF && $(i + 1) == key_body) matched = 1; if (!matched) print $0}' "$auth_file" > "$filtered_auth_file"
+printf '%s\n' "$line" >> "$filtered_auth_file"
+install -m 0600 -o "$runtime_user" -g "$runtime_user" "$filtered_auth_file" "$auth_file"
+
+echo "info: ensured restricted docker API key for $runtime_user"

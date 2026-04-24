@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  provision-workspace.sh up <workspace-user> --authorized-keys <path> [--ssh-port <port>] [--image <image>]
+  provision-workspace.sh up <workspace-user> [--ssh-port <port>] [--image <image>]
   provision-workspace.sh start <workspace-user>
   provision-workspace.sh stop <workspace-user>
   provision-workspace.sh status <workspace-user>
@@ -48,7 +48,6 @@ container_name="ws_${workspace_user}"
 home_volume="${container_name}_home"
 image="workspace:latest"
 ssh_port="2222"
-authorized_keys=""
 purge="false"
 
 while [[ $# -gt 0 ]]; do
@@ -59,10 +58,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --ssh-port)
       ssh_port="${2:-}"
-      shift 2
-      ;;
-    --authorized-keys)
-      authorized_keys="${2:-}"
       shift 2
       ;;
     --purge)
@@ -87,11 +82,6 @@ container_running() {
 
 case "$action" in
   up)
-    if [[ -z "$authorized_keys" || ! -f "$authorized_keys" ]]; then
-      echo "error: --authorized-keys <path> is required for up" >&2
-      exit 1
-    fi
-
     "$ensure_runtime_key_script" "$workspace_user" --preflight
 
     docker volume create "$home_volume" >/dev/null
@@ -113,9 +103,7 @@ case "$action" in
       --hostname "$container_name" \
       --restart unless-stopped \
       --security-opt no-new-privileges:true \
-      -e AUTHORIZED_KEYS_FILE=/run/secrets/authorized_keys \
       -v "$home_volume:/home/dev" \
-      -v "$authorized_keys:/run/secrets/authorized_keys:ro" \
       -p "127.0.0.1:${ssh_port}:22" \
       "$image" >/dev/null
 

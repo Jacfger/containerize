@@ -112,9 +112,6 @@ EOF
 
 chmod +x "$mockbin/docker" "$mockbin/sudo" "$mockbin/id" "$mockbin/getent" "$tmpdir/fail-install.sh"
 
-auth_keys="$tmpdir/authorized_keys"
-printf 'ssh-ed25519 AAAAWORKSPACEKEY alice-workspace\n' > "$auth_keys"
-
 echo "test: reprovision keeps existing container if runtime key reconciliation fails"
 set +e
 PATH="$mockbin:$PATH" \
@@ -122,7 +119,7 @@ MOCK_CONTAINER_ROOT="$container_root" \
 MOCK_STATE_DIR="$state_dir" \
 MOCK_RUNTIME_HOME="$runtime_home" \
 INSTALL_RESTRICTED_DOCKER_KEY_SCRIPT="$tmpdir/fail-install.sh" \
-bash "$provision_script" up alice --authorized-keys "$auth_keys"
+bash "$provision_script" up alice
 exit_code=$?
 set -e
 

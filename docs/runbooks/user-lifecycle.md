@@ -20,8 +20,9 @@ Given workspace user `alice`:
 2. Install per-user rootless daemon:
    - `bash scripts/platform/setup-rootless-docker.sh alice`
 3. Provision workspace container:
-   - `bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201 --authorized-keys /path/to/alice-workspace-authorized_keys`
-   - This also generates the persistent runtime Docker SSH key inside `/home/dev/.ssh/id_runtime_docker` and installs the derived public key for `devd_alice`.
+   - `bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201`
+   - `bash scripts/platform/manage-workspace-authorized-keys.sh append alice --public-key-file /path/to/alice-workspace.pub`
+   - This also generates the persistent runtime Docker SSH key inside `/home/dev/.ssh/id_runtime_docker`, installs the derived public key for `devd_alice`, and adds the developer login key to the workspace's `authorized_keys` file.
 4. Bootstrap workspace Docker context:
    - `bash scripts/platform/bootstrap-workspace-context.sh --workspace-user dev --runtime-user alice --host docker-host.internal`
 5. Confirm sshpiper routing entry for user exists in `infra/sshpiper/sshpiper.yaml`.

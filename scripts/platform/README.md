@@ -65,7 +65,11 @@ Ensures the workspace container has a persistent `id_runtime_docker` keypair und
 
 #### `provision-workspace.sh`
 
-Creates, starts, stops, inspects, or removes a per-user workspace container named `ws_<user>`. The workspace persists `/home/dev` via a Docker named volume and mounts an `authorized_keys` file into the container so the developer can SSH in.
+Creates, starts, stops, inspects, or removes a per-user workspace container named `ws_<user>`. The workspace persists `/home/dev` via a Docker named volume, while SSH login keys are managed separately so admins can add or rotate access without bind-mounting a host file.
+
+#### `manage-workspace-authorized-keys.sh`
+
+Appends or replaces SSH public keys in `/home/dev/.ssh/authorized_keys` for a running workspace container. This is the admin path for granting or rotating workspace SSH access after provisioning.
 
 #### `bootstrap-workspace-context.sh`
 
@@ -137,11 +141,12 @@ Example user: `alice`
 
    ```bash
    bash scripts/platform/provision-workspace.sh up alice \
-     --ssh-port 2201 \
-     --authorized-keys /path/to/alice-workspace-authorized_keys
+      --ssh-port 2201
+   bash scripts/platform/manage-workspace-authorized-keys.sh append alice \
+      --public-key-file /path/to/alice-workspace.pub
    ```
 
-   This step also generates a persistent runtime Docker SSH key inside the workspace home and installs the matching public key for `devd_alice`.
+    This also generates a persistent runtime Docker SSH key inside the workspace home, installs the matching public key for `devd_alice`, and then adds the developer login key to the workspace's `authorized_keys` file.
 
 4. Bootstrap the Docker context inside the workspace environment:
 
@@ -211,8 +216,9 @@ bash scripts/platform/setup-rootless-docker.sh alice
 ```bash
 bash scripts/platform/provision-workspace.sh up alice \
   --image workspace:latest \
-  --ssh-port 2201 \
-  --authorized-keys /path/to/alice-workspace-authorized_keys
+  --ssh-port 2201
+bash scripts/platform/manage-workspace-authorized-keys.sh replace alice \
+  --public-key-file /path/to/alice-workspace.pub
 ```
 
 Note: `up` recreates the container if it already exists, but preserves the home volume by design.
@@ -348,7 +354,8 @@ Create a user:
 ```bash
 bash scripts/platform/create-runtime-user.sh alice
 bash scripts/platform/setup-rootless-docker.sh alice
-bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201 --authorized-keys /path/to/alice-workspace-authorized_keys
+bash scripts/platform/provision-workspace.sh up alice --ssh-port 2201
+bash scripts/platform/manage-workspace-authorized-keys.sh append alice --public-key-file /path/to/alice-workspace.pub
 ```
 
 Maintain a user:

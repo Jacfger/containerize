@@ -42,16 +42,13 @@ echo "mock docker: unexpected command: $cmd $*" >&2
 exit 1
 EOF
 
-auth_keys="$tmpdir/authorized_keys"
-printf 'ssh-ed25519 AAAAWORKSPACEKEY alice-workspace\n' > "$auth_keys"
-
 chmod +x "$mockbin/docker"
 
-echo "test: reprovision keeps existing container when runtime key preflight fails"
+echo "test: reprovision keeps existing container when runtime key preflight fails without mounted authorized keys"
 set +e
 PATH="$mockbin:$PATH" \
 MOCK_STATE_DIR="$state_dir" \
-bash "$provision_script" up alice --authorized-keys "$auth_keys"
+bash "$provision_script" up alice >"$state_dir/stdout.log" 2>"$state_dir/stderr.log"
 exit_code=$?
 set -e
 
@@ -62,6 +59,11 @@ fi
 
 if [[ -f "$state_dir/docker.log" ]]; then
   echo "error: reprovision removed existing workspace before runtime key preflight passed" >&2
+  exit 1
+fi
+
+if grep -q -- '--authorized-keys <path> is required for up' "$state_dir/stderr.log"; then
+  echo "error: provisioning still requires --authorized-keys" >&2
   exit 1
 fi
 

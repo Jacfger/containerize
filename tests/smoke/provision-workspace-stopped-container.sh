@@ -50,7 +50,7 @@ case "$cmd" in
     fi
     ;;
   run)
-    printf 'run\n' >> "$MOCK_STATE_DIR/docker.log"
+    printf 'run %s\n' "$*" >> "$MOCK_STATE_DIR/docker.log"
     : > "$MOCK_STATE_DIR/new-container-started"
     exit 0
     ;;
@@ -116,24 +116,31 @@ EOF
 
 chmod +x "$mockbin/docker" "$mockbin/sudo" "$mockbin/id" "$mockbin/getent" "$tmpdir/install-restricted-docker-key.sh"
 
-auth_keys="$tmpdir/authorized_keys"
-printf 'ssh-ed25519 AAAAWORKSPACEKEY alice-workspace\n' > "$auth_keys"
-
 echo "test: reprovision recreates a stopped container without requiring docker exec on the old one"
 PATH="$mockbin:$PATH" \
 MOCK_CONTAINER_ROOT="$container_root" \
 MOCK_STATE_DIR="$state_dir" \
 MOCK_RUNTIME_HOME="$runtime_home" \
 INSTALL_RESTRICTED_DOCKER_KEY_SCRIPT="$tmpdir/install-restricted-docker-key.sh" \
-bash "$provision_script" up alice --authorized-keys "$auth_keys"
+bash "$provision_script" up alice
 
 if ! grep -qx 'rm ws_alice' "$state_dir/docker.log"; then
   echo "error: reprovision did not replace the stopped workspace container" >&2
   exit 1
 fi
 
-if ! grep -qx 'run' "$state_dir/docker.log"; then
+if ! grep -q '^run ' "$state_dir/docker.log"; then
   echo "error: reprovision did not start the replacement workspace container" >&2
+  exit 1
+fi
+
+if grep -q 'AUTHORIZED_KEYS_FILE=/run/secrets/authorized_keys' "$state_dir/docker.log"; then
+  echo "error: reprovision still injects AUTHORIZED_KEYS_FILE into docker run" >&2
+  exit 1
+fi
+
+if grep -q '/run/secrets/authorized_keys:ro' "$state_dir/docker.log"; then
+  echo "error: reprovision still bind-mounts authorized_keys into docker run" >&2
   exit 1
 fi
 

@@ -36,13 +36,27 @@ if ! id "$runtime_user" >/dev/null 2>&1; then
   exit 1
 fi
 
+runtime_home="$(getent passwd "$runtime_user" | cut -d: -f6)"
+if [[ -z "$runtime_home" || ! -d "$runtime_home" ]]; then
+  echo "error: runtime home for $runtime_user is missing" >&2
+  exit 1
+fi
+
+runtime_uid="$(id -u "$runtime_user")"
+runtime_dir="/run/user/$runtime_uid"
+runtime_bus_address="unix:path=$runtime_dir/bus"
+
 as_runtime_user() {
   local cmd="$1"
   if command -v sudo >/dev/null 2>&1; then
-    sudo -iu "$runtime_user" bash -lc "$cmd"
+    sudo -u "$runtime_user" env HOME="$runtime_home" XDG_RUNTIME_DIR="$runtime_dir" DBUS_SESSION_BUS_ADDRESS="$runtime_bus_address" bash -lc "$cmd"
   else
-    runuser -l "$runtime_user" -c "$cmd"
+    runuser -u "$runtime_user" -- env HOME="$runtime_home" XDG_RUNTIME_DIR="$runtime_dir" DBUS_SESSION_BUS_ADDRESS="$runtime_bus_address" bash -lc "$cmd"
   fi
+}
+
+user_systemd_ready() {
+  as_runtime_user 'systemctl --user show-environment >/dev/null 2>&1'
 }
 
 if command -v apt-get >/dev/null 2>&1; then
@@ -61,19 +75,32 @@ fi
 
 loginctl enable-linger "$runtime_user"
 
-setup_cmd='dockerd-rootless-setuptool.sh install || true; systemctl --user daemon-reload; systemctl --user enable --now docker'
-as_runtime_user "$setup_cmd"
+as_runtime_user 'set -euo pipefail; dockerd-rootless-setuptool.sh install'
+
+systemd_available="false"
+if user_systemd_ready; then
+  systemd_available="true"
+  as_runtime_user 'set -euo pipefail; systemctl --user daemon-reload; systemctl --user enable --now docker'
+else
+  manual_runtime_dir="$runtime_home/.docker/run"
+  manual_log_file="$runtime_home/.docker/dockerd.log"
+  manual_start_cmd='set -euo pipefail; export HOME='"$(printf '%q' "$runtime_home")"'; export XDG_RUNTIME_DIR='"$(printf '%q' "$manual_runtime_dir")"'; mkdir -p -- "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; if [[ ! -S "$XDG_RUNTIME_DIR/docker.sock" ]]; then nohup dockerd-rootless.sh >'"$(printf '%q' "$manual_log_file")"' 2>&1 & fi'
+  as_runtime_user "$manual_start_cmd"
+fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 limits_src="$repo_root/infra/systemd/user/docker.service.d/limits.conf"
-if [[ -f "$limits_src" ]]; then
+if [[ "$systemd_available" == "true" && -f "$limits_src" ]]; then
   install -D -m 0644 "$limits_src" /etc/systemd/user/docker.service.d/limits.conf
-  as_runtime_user "systemctl --user daemon-reload; systemctl --user restart docker"
+  as_runtime_user 'set -euo pipefail; systemctl --user daemon-reload; systemctl --user restart docker'
 fi
 
-uid_value="$(id -u "$runtime_user")"
-verify_cmd='export XDG_RUNTIME_DIR=/run/user/'"$uid_value"'; export DOCKER_HOST=unix:///run/user/'"$uid_value"'/docker.sock; docker info 2>/dev/null || true'
+if [[ "$systemd_available" == "true" ]]; then
+  verify_cmd='set -euo pipefail; export XDG_RUNTIME_DIR='"$(printf '%q' "$runtime_dir")"'; export DOCKER_HOST=unix://'"$runtime_dir"'/docker.sock; docker info 2>/dev/null'
+else
+  verify_cmd='set -euo pipefail; export HOME='"$(printf '%q' "$runtime_home")"'; export XDG_RUNTIME_DIR='"$(printf '%q' "$manual_runtime_dir")"'; export DOCKER_HOST=unix://'"$manual_runtime_dir"'/docker.sock; docker info 2>/dev/null'
+fi
 info_output="$(as_runtime_user "$verify_cmd")"
 
 if [[ "$info_output" != *"rootless"* ]]; then
